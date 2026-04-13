@@ -1,17 +1,4 @@
-"""
-02_classification.py — Section C: Supervised Classification
-════════════════════════════════════════════════════════════
-Model 1 : Random Forest Classifier  (GridSearchCV + LOO CV)
-Model 2 : Logistic Regression       (Pipeline + StandardScaler + GridSearchCV + LOO CV)
-Target  : at_risk = 1  if  leak_rate > 30%  OR  membership drop > 20% YoY
-Valid.  : Leave-One-Out CV  (n ≈ 12 — too small for k-fold)
-Metrics : Accuracy · Precision · Recall · F1-score · ROC-AUC
-Best    : Highest LOO F1-score wins
-Plots   : 2×3 grid — CM×2 | ROC×2 | Feature Importance | Comparison bar
-Output  : models/model1_classification.pkl
-          visuals/model1_classification.png
-════════════════════════════════════════════════════════════
-"""
+
 
 import sys
 sys.stdout.reconfigure(encoding="utf-8")

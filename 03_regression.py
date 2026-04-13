@@ -1,17 +1,3 @@
-"""
-03_regression.py — Section D: Supervised Regression
-════════════════════════════════════════════════════════════
-Model 1 : Ridge Regression           (GridSearchCV + KFold-3)
-Model 2 : Random Forest Regressor    (GridSearchCV + KFold-3)
-Target  : nbr_members_season  (continuous — how many members this season)
-Valid.  : KFold CV (k=3) + assumption checking (residuals, Q-Q)
-Metrics : MSE · RMSE · MAE · R²
-Best    : Lowest RMSE wins
-Plots   : 2×3 — Residuals×2 | Actual vs Pred×2 | Feature Imp | Comparison bar
-Output  : models/model2_regression.pkl
-          visuals/model2_regression.png
-════════════════════════════════════════════════════════════
-"""
 
 import sys
 sys.stdout.reconfigure(encoding="utf-8")

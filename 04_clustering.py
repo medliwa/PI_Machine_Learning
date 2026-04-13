@@ -1,15 +1,4 @@
-"""
-04_clustering.py — Section E: Unsupervised Clustering
-════════════════════════════════════════════════════════════
-Model 1 : K-Means Clustering        (k = 3, Elbow + Silhouette selection)
-Model 2 : Agglomerative Clustering  (Ward linkage, k = 3, Hierarchical)
-Eval.   : Silhouette Score · Davies-Bouldin Index
-Best    : Highest Silhouette Score wins
-Plots   : 2×3 — Elbow | PCA K-Means | PCA Agglom | Dendogram | Heatmap | Comparison
-Output  : models/model3_clustering.pkl
-          visuals/model3_clustering.png
-════════════════════════════════════════════════════════════
-"""
+
 
 import sys
 sys.stdout.reconfigure(encoding="utf-8")
