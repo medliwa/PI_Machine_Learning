@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>ML Scout — Scouts Risk Analysis</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --sw:240px; --hh:60px;
+  --navy:#0f172a; --navy2:#1e293b;
+  --blue:#1565c0; --blue2:#1976d2; --blue3:#e3f0ff;
+  --green:#16a34a; --red:#dc2626; --orange:#ea580c;
+  --bg:#f1f5f9; --card:#fff; --border:#e2e8f0;
+  --text:#1e293b; --muted:#64748b;
+  --radius:10px; --shadow:0 1px 8px rgba(0,0,0,.08);
+}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);display:flex;flex-direction:column;height:100vh;overflow:hidden}
+header{position:fixed;top:0;left:0;right:0;height:var(--hh);z-index:200;background:var(--blue);display:flex;align-items:center;padding:0 24px;gap:14px;box-shadow:0 2px 12px rgba(0,0,0,.25)}
+.h-text h1{color:#fff;font-size:1.1rem;font-weight:700}
+.h-text p{color:rgba(255,255,255,.7);font-size:.72rem;margin-top:1px}
+.h-right{margin-left:auto;display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.15);border-radius:20px;padding:4px 14px;color:rgba(255,255,255,.9);font-size:.75rem;font-weight:600}
+.live-dot{width:7px;height:7px;background:#4ade80;border-radius:50%;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+aside{position:fixed;top:var(--hh);left:0;bottom:0;width:var(--sw);background:var(--navy);overflow-y:auto;z-index:100;display:flex;flex-direction:column;padding:12px 0 24px}
+aside .brand{padding:4px 18px 12px;color:rgba(255,255,255,.5);font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:1px;border-bottom:1px solid rgba(255,255,255,.07);margin-bottom:6px}
+aside .nav-label{padding:8px 18px 3px;color:rgba(255,255,255,.35);font-size:.61rem;font-weight:700;text-transform:uppercase;letter-spacing:1px}
+aside a{display:flex;align-items:center;gap:10px;padding:8px 18px;color:rgba(255,255,255,.65);font-size:.82rem;font-weight:500;text-decoration:none;cursor:pointer;transition:background .12s,color .12s;border-left:3px solid transparent}
+aside a:hover{background:rgba(255,255,255,.07);color:#fff}
+aside a.active{background:rgba(21,101,192,.35);color:#fff;border-left-color:var(--blue2)}
+aside a .ic{font-size:.95rem;width:18px;text-align:center}
+main{margin-top:var(--hh);margin-left:var(--sw);flex:1;overflow-y:auto;padding:26px 26px 48px}
+.section{display:none}.section.active{display:block}
+.page-hdr{margin-bottom:20px}
+.page-hdr h2{font-size:1.2rem;font-weight:700;display:flex;align-items:center;gap:10px}
+.page-hdr p{color:var(--muted);font-size:.84rem;margin-top:4px;margin-left:28px}
+/* Info bar */
+.info-bar{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:18px}
+.ib-pill{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:20px;font-size:.77rem;font-weight:600;border:1px solid var(--border);background:#fff}
+.ib-pill.algo{background:var(--blue3);border-color:#93c5fd;color:#1d4ed8}
+.ib-pill.val{background:#fef9c3;border-color:#fde047;color:#854d0e}
+.ib-pill.feat{background:#f3f4f6;color:var(--muted)}
+.ib-pill.best{background:#dcfce7;border-color:#86efac;color:#166534}
+/* Run button */
+.run-wrap{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.btn-run{display:inline-flex;align-items:center;gap:7px;padding:9px 20px;border:none;border-radius:8px;background:var(--blue);color:#fff;font-size:.85rem;font-weight:700;cursor:pointer;transition:background .15s}
+.btn-run:hover:not(:disabled){background:var(--blue2)}
+.btn-run:disabled{opacity:.6;cursor:not-allowed}
+.spinner{width:14px;height:14px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;display:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+.run-status{font-size:.8rem;color:var(--muted)}
+.run-status.running{color:#ca8a04;font-weight:600}
+.run-status.done{color:var(--green);font-weight:600}
+.run-status.error{color:var(--red);font-weight:600}
+/* Cards */
+.card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);border:1px solid var(--border);margin-bottom:18px;overflow:hidden}
+.card-title{font-size:.85rem;font-weight:700;padding:12px 18px 9px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;color:var(--blue)}
+.card-body{padding:14px 18px}
+/* Metric table */
+.metric-table{width:100%;border-collapse:collapse;font-size:.82rem}
+.metric-table th{background:var(--blue);color:#fff;padding:8px 14px;text-align:left;font-weight:700;font-size:.75rem;text-transform:uppercase;letter-spacing:.4px}
+.metric-table td{padding:8px 14px;border-bottom:1px solid var(--border)}
+.metric-table tr:last-child td{border-bottom:none}
+.metric-table tr:hover td{background:#f8fafc}
+.badge-val{display:inline-block;padding:2px 10px;border-radius:12px;font-weight:700;font-size:.79rem}
+.badge-good{background:#dcfce7;color:#166534}
+.badge-warn{background:#fef9c3;color:#854d0e}
+.badge-bad{background:#fee2e2;color:#991b1b}
+.badge-best{background:#dbeafe;color:#1e40af;border:1px solid #93c5fd}
+/* Chart */
+.chart-wrap{background:#fafafa;border:1px solid var(--border);border-radius:8px;padding:8px;text-align:center}
+.chart-wrap img{max-width:100%;border-radius:6px;display:block;margin:0 auto}
+/* Log */
+.log-wrap{margin-top:12px}
+.log-toggle{font-size:.75rem;color:var(--blue);cursor:pointer;font-weight:600;background:none;border:none;padding:0;text-decoration:underline}
+.log-box{background:#0f172a;color:#86efac;border-radius:8px;padding:12px;font-family:'Cascadia Code','Consolas',monospace;font-size:.71rem;line-height:1.65;max-height:240px;overflow-y:auto;white-space:pre-wrap;word-break:break-all;margin-top:6px;display:none}
+.log-box.visible{display:block}
+.err-box{background:#1c0000;color:#fca5a5;border-radius:8px;padding:12px;font-family:monospace;font-size:.73rem;margin-top:6px;max-height:160px;overflow-y:auto;white-space:pre-wrap;display:none}
+/* Dashboard */
+.dash-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:22px}
+.dash-card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);border:1px solid var(--border);padding:16px 18px;display:flex;align-items:center;gap:12px}
+.dash-icon{width:42px;height:42px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.2rem;flex-shrink:0}
+.dash-icon.c1{background:#dbeafe}.dash-icon.c2{background:#dcfce7}.dash-icon.c3{background:#fef9c3}.dash-icon.c4{background:#fce7f3}
+.dash-info .num{font-size:1.45rem;font-weight:800;line-height:1}
+.dash-info .lbl{font-size:.72rem;color:var(--muted);margin-top:3px}
+.model-status-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.ms-card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);border:1px solid var(--border);padding:14px 16px}
+.ms-card .ms-hdr{display:flex;align-items:center;gap:9px;margin-bottom:9px}
+.ms-card h4{font-size:.88rem;font-weight:700}
+.ms-card .ms-sub{font-size:.74rem;color:var(--muted)}
+.status-pill{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:12px;font-size:.72rem;font-weight:700}
+.status-pill.trained{background:#dcfce7;color:#166534}
+.status-pill.untrained{background:#f1f5f9;color:var(--muted)}
+.ms-meta{font-size:.75rem;color:var(--muted);margin-top:7px;line-height:1.6}
+.ms-models{font-size:.75rem;margin-top:6px;display:flex;gap:6px;flex-wrap:wrap}
+.ms-models span{background:var(--blue3);color:#1d4ed8;border-radius:10px;padding:2px 8px;font-size:.71rem;font-weight:600}
+.btn-goto{display:inline-flex;align-items:center;gap:5px;padding:6px 14px;border:1.5px solid var(--blue);border-radius:7px;color:var(--blue);font-size:.78rem;font-weight:700;cursor:pointer;background:none;margin-top:10px;transition:background .12s}
+.btn-goto:hover{background:var(--blue3)}
+/* Comparison highlight */
+.best-row td{background:#eff6ff !important;font-weight:700}
+.winner-badge{display:inline-block;background:#dcfce7;color:#166534;border-radius:8px;padding:1px 8px;font-size:.72rem;font-weight:700;margin-left:6px}
+/* Predict section */
+.predict-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px}
+.pred-panel{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);border:1px solid var(--border);overflow:hidden}
+.pred-panel .pp-hdr{background:var(--blue);color:#fff;padding:11px 16px;font-weight:700;font-size:.88rem;display:flex;align-items:center;gap:8px}
+.pred-panel .pp-body{padding:14px 16px}
+.pred-panel p.hint{font-size:.77rem;color:var(--muted);margin-bottom:12px;line-height:1.5}
+.form-grid{display:grid;grid-template-columns:1fr;gap:9px;margin-bottom:12px}
+.fg{display:flex;flex-direction:column;gap:3px}
+.fg label{font-size:.71rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.3px}
+.fg input,.fg select{border:1.5px solid var(--border);border-radius:6px;padding:7px 9px;font-size:.82rem;color:var(--text);background:#fff;transition:border-color .15s}
+.fg input:focus,.fg select:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 2px rgba(21,101,192,.1)}
+.btn-pred{width:100%;border:none;border-radius:7px;padding:9px;font-size:.85rem;font-weight:700;cursor:pointer;color:#fff;background:var(--blue);transition:background .15s;display:flex;align-items:center;justify-content:center;gap:7px}
+.btn-pred:hover{background:var(--blue2)}
+.pred-result{display:none;margin-top:12px;border-radius:8px;padding:12px 14px}
+.pred-result.visible{display:block}
+.pred-result.safe{background:#f0fdf4;border:1px solid #86efac}
+.pred-result.risk{background:#fef2f2;border:1px solid #fca5a5}
+.pred-result.medium{background:#fff7ed;border:1px solid #fdba74}
+.pred-result.err{background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;font-size:.8rem}
+.pr-badge{display:inline-block;padding:3px 12px;border-radius:6px;font-weight:800;font-size:.92rem;margin-bottom:8px}
+.pr-safe{background:#dcfce7;color:#166534}.pr-risk{background:#fee2e2;color:#991b1b}
+.pr-medium{background:#ffedd5;color:#c2410c}.pr-low{background:#dcfce7;color:#166534}
+.pr-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:6px}
+.pr-item{background:rgba(255,255,255,.7);border-radius:7px;padding:7px 10px}
+.pr-item .pi-lbl{font-size:.67rem;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);font-weight:700}
+.pr-item .pi-val{font-size:.84rem;font-weight:700;margin-top:2px}
+.fc-table{width:100%;border-collapse:collapse;font-size:.79rem;margin-top:8px}
+.fc-table th{background:#f1f5f9;padding:5px 9px;text-align:left;font-size:.71rem;text-transform:uppercase;color:var(--muted);font-weight:700;border-bottom:2px solid var(--border)}
+.fc-table td{padding:5px 9px;border-bottom:1px solid var(--border)}
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header>
+  <span style="font-size:1.5rem">&#127942;</span>
+  <div class="h-text">
+    <h1>ML Scout — Scouts Risk Analysis</h1>
+    <p>Classification · Regression · Clustering · Time Series &mdash; 2 Models Each &mdash; Comparison &amp; Best Model Selection</p>
+  </div>
+  <div class="h-right"><span class="live-dot"></span> DW_Scouts</div>
+</header>
+
+<!-- Sidebar -->
+<aside>
+  <div class="brand">ML Scout</div>
+  <div class="nav-label">Navigation</div>
+  <a href="#" class="active" onclick="show('dash',this)">
+    <span class="ic">&#128202;</span> Dashboard
+  </a>
+  <div class="nav-label" style="margin-top:8px">Mod&egrave;les ML</div>
+  <a href="#" onclick="show('cls',this)">
+    <span class="ic">&#127919;</span> Classification
+  </a>
+  <a href="#" onclick="show('reg',this)">
+    <span class="ic">&#128200;</span> R&eacute;gression
+  </a>
+  <a href="#" onclick="show('clu',this)">
+    <span class="ic">&#127928;</span> Clustering
+  </a>
+  <a href="#" onclick="show('ts',this)">
+    <span class="ic">&#128197;</span> Time Series
+  </a>
+  <div class="nav-label" style="margin-top:auto">Pr&eacute;diction Live</div>
+  <a href="#" onclick="show('pred',this)">
+    <span class="ic">&#129302;</span> Pr&eacute;dire
+  </a>
+</aside>
+
+<main>
+
+<!-- ══════════════ DASHBOARD ══════════════ -->
+<div class="section active" id="sec-dash">
+  <div class="page-hdr">
+    <h2>&#128202; Dashboard</h2>
+    <p>Vue d&apos;ensemble des 4 sections ML — 2 mod&egrave;les compar&eacute;s par section.</p>
+  </div>
+  <div class="dash-grid">
+    <div class="dash-card"><div class="dash-icon c1">&#129302;</div>
+      <div class="dash-info"><div class="num">4</div><div class="lbl">Sections ML</div></div></div>
+    <div class="dash-card"><div class="dash-icon c2">&#9878;</div>
+      <div class="dash-info"><div class="num">8</div><div class="lbl">Mod&egrave;les entra&icirc;n&eacute;s</div></div></div>
+    <div class="dash-card"><div class="dash-icon c3">&#127968;</div>
+      <div class="dash-info"><div class="num">6</div><div class="lbl">Types d&apos;unit&eacute;s</div></div></div>
+    <div class="dash-card"><div class="dash-icon c4">&#128197;</div>
+      <div class="dash-info"><div class="num">3</div><div class="lbl">Saisons</div></div></div>
+  </div>
+  <div class="model-status-grid">
+    {% for num, m in models.items() %}
+    <div class="ms-card">
+      <div class="ms-hdr">
+        <span style="font-size:1.1rem">{% if num==1 %}&#127919;{% elif num==2 %}&#128200;{% elif num==3 %}&#127928;{% else %}&#128197;{% endif %}</span>
+        <div><h4>{{ m.title }}</h4><div class="ms-sub">{{ m.subtitle }}</div></div>
+      </div>
+      {% if trained[num] %}<span class="status-pill trained">&#10003; Trained</span>
+      {% else %}<span class="status-pill untrained">&#9679; Not trained</span>{% endif %}
+      <div class="ms-models">
+        <span>{{ m.model1 }}</span><span>{{ m.model2 }}</span>
+      </div>
+      <div class="ms-meta">
+        <strong>Validation:</strong> {{ m.validation }}<br>
+        <strong>Metrics:</strong> {{ m.metrics }}
+      </div>
+      <button class="btn-goto"
+        onclick="show('{% if num==1 %}cls{% elif num==2 %}reg{% elif num==3 %}clu{% else %}ts{% endif %}', document.querySelectorAll('aside a')[{{ num }}])">
+        &#8594; Go to Section
+      </button>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- ══════════════ SECTION C — CLASSIFICATION ══════════════ -->
+<div class="section" id="sec-cls">
+  <div class="page-hdr">
+    <h2>&#127919; Classification</h2>
+    <p>D&eacute;tection des unit&eacute;s &agrave; risque &mdash; 2 mod&egrave;les compar&eacute;s</p>
+  </div>
+  <div class="info-bar">
+    <span class="ib-pill algo">Random Forest Classifier</span>
+    <span class="ib-pill algo">Logistic Regression</span>
+    <span class="ib-pill val">Leave-One-Out CV</span>
+    <span class="ib-pill feat">20 features &middot; class_weight=balanced</span>
+    <span class="ib-pill best">Best: highest F1-score</span>
+  </div>
+  <div class="run-wrap">
+    <button class="btn-run" id="btn-1" onclick="runModel(1)">
+      <span class="btn-icon">&#9654;</span>
+      <div class="spinner" id="spin-1"></div>
+      <span id="btn-lbl-1">Run Analysis</span>
+    </button>
+    <span class="run-status" id="rst-1">{% if trained[1] %}&#10003; Trained — results available{% endif %}</span>
+  </div>
+  <div class="card" id="mc-1" style="{% if not trained[1] %}display:none{% endif %}">
+    <div class="card-title">&#128202; Comparison — Random Forest vs Logistic Regression (LOO CV)</div>
+    <div class="card-body">
+      <table class="metric-table" id="mt-1">
+        <thead><tr><th>Metric</th><th>Random Forest</th><th>Logistic Regression</th><th>Winner</th><th>Interpretation</th></tr></thead>
+        <tbody id="mt-1-body"><tr><td colspan="5" style="text-align:center;color:var(--muted)">Run analysis to see results</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card" id="pt-1" style="{% if not trained[1] %}display:none{% endif %}">
+    <div class="card-title">&#128203; Predictions per Unit / Season (Best Model)</div>
+    <div class="card-body">
+      <table class="metric-table">
+        <thead><tr><th>Season</th><th>Unit</th><th>Leak Rate</th><th>% Change</th><th>Actual</th><th>Predicted</th><th>Probability</th></tr></thead>
+        <tbody id="pred-tbl-1"></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card" id="cc-1" style="{% if not trained[1] %}display:none{% endif %}">
+    <div class="card-title">&#128444; Visualisations — CM &middot; ROC &middot; Feature Importance &middot; Comparison</div>
+    <div class="card-body">
+      <div class="chart-wrap"><img id="chart-1" src="{% if trained[1] %}/api/image/1{% endif %}" alt="Classification"/></div>
+      <div class="log-wrap" id="lw-1" style="display:none">
+        <button class="log-toggle" onclick="toggleLog(1)">Show/hide output log</button>
+        <div class="log-box" id="log-1"></div>
+        <div class="err-box" id="err-1"></div>
+      </div>
+    </div>
+  </div>
+  {% if trained[1] %}<script>loadMetrics(1);</script>{% endif %}
+</div>
+
+<!-- ══════════════ SECTION D — REGRESSION ══════════════ -->
+<div class="section" id="sec-reg">
+  <div class="page-hdr">
+    <h2>&#128200; R&eacute;gression</h2>
+    <p>Pr&eacute;diction du nombre d&apos;adh&eacute;rents &mdash; 2 mod&egrave;les compar&eacute;s</p>
+  </div>
+  <div class="info-bar">
+    <span class="ib-pill algo">Ridge Regression</span>
+    <span class="ib-pill algo">Random Forest Regressor</span>
+    <span class="ib-pill val">KFold CV (k=3)</span>
+    <span class="ib-pill feat">16 features &middot; Target: nbr_members_season</span>
+    <span class="ib-pill best">Best: lowest RMSE</span>
+  </div>
+  <div class="run-wrap">
+    <button class="btn-run" id="btn-2" onclick="runModel(2)">
+      <span class="btn-icon">&#9654;</span>
+      <div class="spinner" id="spin-2"></div>
+      <span id="btn-lbl-2">Run Analysis</span>
+    </button>
+    <span class="run-status" id="rst-2">{% if trained[2] %}&#10003; Trained — results available{% endif %}</span>
+  </div>
+  <div class="card" id="mc-2" style="{% if not trained[2] %}display:none{% endif %}">
+    <div class="card-title">&#128202; Comparison — Ridge vs Random Forest Regressor (KFold-3)</div>
+    <div class="card-body">
+      <table class="metric-table" id="mt-2">
+        <thead><tr><th>Metric</th><th>Ridge Regression</th><th>RF Regressor</th><th>Winner</th><th>Interpretation</th></tr></thead>
+        <tbody id="mt-2-body"><tr><td colspan="5" style="text-align:center;color:var(--muted)">Run analysis to see results</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card" id="pt-2" style="{% if not trained[2] %}display:none{% endif %}">
+    <div class="card-title">&#128203; Predictions per Unit / Season (Best Model)</div>
+    <div class="card-body">
+      <table class="metric-table">
+        <thead><tr><th>Season</th><th>Unit</th><th>Actual Members</th><th>Predicted Members</th><th>Error</th></tr></thead>
+        <tbody id="pred-tbl-2"></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card" id="cc-2" style="{% if not trained[2] %}display:none{% endif %}">
+    <div class="card-title">&#128444; Visualisations — Residuals &middot; Actual vs Predicted &middot; Feature Importance</div>
+    <div class="card-body">
+      <div class="chart-wrap"><img id="chart-2" src="{% if trained[2] %}/api/image/2{% endif %}" alt="Regression"/></div>
+      <div class="log-wrap" id="lw-2" style="display:none">
+        <button class="log-toggle" onclick="toggleLog(2)">Show/hide output log</button>
+        <div class="log-box" id="log-2"></div>
+        <div class="err-box" id="err-2"></div>
+      </div>
+    </div>
+  </div>
+  {% if trained[2] %}<script>loadMetrics(2);</script>{% endif %}
+</div>
+
+<!-- ══════════════ SECTION E — CLUSTERING ══════════════ -->
+<div class="section" id="sec-clu">
+  <div class="page-hdr">
+    <h2>&#127928; Clustering</h2>
+    <p>Profilage de risque par type d&apos;unit&eacute; &mdash; 2 mod&egrave;les compar&eacute;s</p>
+  </div>
+  <div class="info-bar">
+    <span class="ib-pill algo">K-Means (k=3)</span>
+    <span class="ib-pill algo">Agglomerative — Ward (k=3)</span>
+    <span class="ib-pill val">Silhouette + Davies-Bouldin + Elbow</span>
+    <span class="ib-pill feat">11 features &middot; StandardScaler</span>
+    <span class="ib-pill best">Best: highest Silhouette</span>
+  </div>
+  <div class="run-wrap">
+    <button class="btn-run" id="btn-3" onclick="runModel(3)">
+      <span class="btn-icon">&#9654;</span>
+      <div class="spinner" id="spin-3"></div>
+      <span id="btn-lbl-3">Run Analysis</span>
+    </button>
+    <span class="run-status" id="rst-3">{% if trained[3] %}&#10003; Trained — results available{% endif %}</span>
+  </div>
+  <div class="card" id="mc-3" style="{% if not trained[3] %}display:none{% endif %}">
+    <div class="card-title">&#128202; Comparison — K-Means vs Agglomerative Clustering</div>
+    <div class="card-body">
+      <table class="metric-table" id="mt-3">
+        <thead><tr><th>Metric</th><th>K-Means</th><th>Agglomerative</th><th>Winner</th><th>Interpretation</th></tr></thead>
+        <tbody id="mt-3-body"></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card" id="pt-3" style="{% if not trained[3] %}display:none{% endif %}">
+    <div class="card-title">&#128203; Cluster Assignments (Best Model)</div>
+    <div class="card-body">
+      <table class="metric-table">
+        <thead><tr><th>Unit Type</th><th>Risk Profile</th><th>Avg Leak Rate</th><th>Avg Satisfaction</th></tr></thead>
+        <tbody id="cluster-tbl"></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card" id="cc-3" style="{% if not trained[3] %}display:none{% endif %}">
+    <div class="card-title">&#128444; Visualisations — Elbow &middot; PCA &times;2 &middot; Dendrogram &middot; Heatmap &middot; Comparison</div>
+    <div class="card-body">
+      <div class="chart-wrap"><img id="chart-3" src="{% if trained[3] %}/api/image/3{% endif %}" alt="Clustering"/></div>
+      <div class="log-wrap" id="lw-3" style="display:none">
+        <button class="log-toggle" onclick="toggleLog(3)">Show/hide output log</button>
+        <div class="log-box" id="log-3"></div>
+        <div class="err-box" id="err-3"></div>
+      </div>
+    </div>
+  </div>
+  {% if trained[3] %}<script>loadMetrics(3);</script>{% endif %}
+</div>
+
+<!-- ══════════════ SECTION F — TIME SERIES ══════════════ -->
+<div class="section" id="sec-ts">
+  <div class="page-hdr">
+    <h2>&#128197; Time Series</h2>
+    <p>Pr&eacute;vision des adh&eacute;rents &mdash; 2 mod&egrave;les compar&eacute;s</p>
+  </div>
+  <div class="info-bar">
+    <span class="ib-pill algo">Linear Regression (trend)</span>
+    <span class="ib-pill algo">Holt&apos;s Exp. Smoothing</span>
+    <span class="ib-pill val">Train t=0,1 / Test t=2 &middot; ADF+KPSS</span>
+    <span class="ib-pill feat">MAPE &middot; RMSE &middot; MAE</span>
+    <span class="ib-pill best">Best: lowest MAPE</span>
+  </div>
+  <div class="run-wrap">
+    <button class="btn-run" id="btn-4" onclick="runModel(4)">
+      <span class="btn-icon">&#9654;</span>
+      <div class="spinner" id="spin-4"></div>
+      <span id="btn-lbl-4">Run Analysis</span>
+    </button>
+    <span class="run-status" id="rst-4">{% if trained[4] %}&#10003; Trained — results available{% endif %}</span>
+  </div>
+  <div class="card" id="mc-4" style="{% if not trained[4] %}display:none{% endif %}">
+    <div class="card-title">&#128202; Comparison — Linear Regression vs Holt&apos;s (per unit + overall)</div>
+    <div class="card-body">
+      <table class="metric-table" id="mt-4">
+        <thead><tr><th>Unit Type</th><th>Coef (LR)</th><th>MAPE (LR)</th><th>MAPE (Holt)</th><th>Forecast Y1</th><th>Forecast Y2</th><th>Status</th></tr></thead>
+        <tbody id="ts-tbl"></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card" id="cc-4" style="{% if not trained[4] %}display:none{% endif %}">
+    <div class="card-title">&#128444; Visualisations — Per-Unit Forecasts &middot; MAPE Comparison &middot; Stationarity</div>
+    <div class="card-body">
+      <div class="chart-wrap"><img id="chart-4" src="{% if trained[4] %}/api/image/4{% endif %}" alt="Time Series"/></div>
+      <div class="log-wrap" id="lw-4" style="display:none">
+        <button class="log-toggle" onclick="toggleLog(4)">Show/hide output log</button>
+        <div class="log-box" id="log-4"></div>
+        <div class="err-box" id="err-4"></div>
+      </div>
+    </div>
+  </div>
+  {% if trained[4] %}<script>loadMetrics(4);</script>{% endif %}
+</div>
+
+<!-- ══════════════ PREDICT ══════════════ -->
+<div class="section" id="sec-pred">
+  <div class="page-hdr">
+    <h2>&#129302; Pr&eacute;diction en Temps R&eacute;el</h2>
+    <p>S&eacute;lectionnez un type d&apos;unit&eacute; — le <strong>meilleur mod&egrave;le</strong> de chaque section r&eacute;pond instantan&eacute;ment.</p>
+  </div>
+  <div class="predict-grid">
+
+    <div class="pred-panel">
+      <div class="pp-hdr">&#127919; Classification</div>
+      <div class="pp-body">
+        <p class="hint">Random Forest vs Logistic Regression — pr&eacute;dit si l&apos;unit&eacute; est <strong>EN DANGER</strong> ou <strong>STABLE</strong>.</p>
+        <div class="form-grid">
+          <div class="fg"><label>Type d&apos;unit&eacute;</label><select id="p1_unit"></select></div>
+          <div class="fg"><label>Saison</label><select id="p1_season"></select></div>
+        </div>
+        <button class="btn-pred" onclick="predict(1)">&#9889; Pr&eacute;dire le Risque</button>
+        <div class="pred-result" id="pr1"><div id="pr1-content"></div></div>
+      </div>
+    </div>
+
+    <div class="pred-panel">
+      <div class="pp-hdr">&#128200; R&eacute;gression</div>
+      <div class="pp-body">
+        <p class="hint">Ridge vs RF Regressor — pr&eacute;dit le <strong>nombre d&apos;adh&eacute;rents</strong> attendu cette saison.</p>
+        <div class="form-grid">
+          <div class="fg"><label>Type d&apos;unit&eacute;</label><select id="p2_unit"></select></div>
+          <div class="fg"><label>Saison</label><select id="p2_season"></select></div>
+        </div>
+        <button class="btn-pred" onclick="predict(2)">&#9889; Pr&eacute;voir les Membres</button>
+        <div class="pred-result" id="pr2"><div id="pr2-content"></div></div>
+      </div>
+    </div>
+
+    <div class="pred-panel">
+      <div class="pp-hdr">&#127928; Clustering</div>
+      <div class="pp-body">
+        <p class="hint">K-Means vs Agglomerative — assigne un <strong>profil de risque</strong> (Haut / Moyen / Bas).</p>
+        <div class="form-grid">
+          <div class="fg"><label>Type d&apos;unit&eacute;</label><select id="p3_unit"></select></div>
+        </div>
+        <button class="btn-pred" onclick="predict(3)">&#9889; Assigner le Profil</button>
+        <div class="pred-result" id="pr3"><div id="pr3-content"></div></div>
+      </div>
+    </div>
+
+    <div class="pred-panel">
+      <div class="pp-hdr">&#128197; Time Series</div>
+      <div class="pp-body">
+        <p class="hint">LinReg vs Holt&apos;s — pr&eacute;voit les membres pour <strong>2026/27</strong> et <strong>2027/28</strong>.</p>
+        <div class="form-grid">
+          <div class="fg"><label>Type d&apos;unit&eacute;</label><select id="p4_unit"></select></div>
+        </div>
+        <button class="btn-pred" onclick="predict(4)">&#9889; Obtenir la Pr&eacute;vision</button>
+        <div class="pred-result" id="pr4"><div id="pr4-content"></div></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+</main>
+
+<script>
+const activeJobs = {};
+
+/* Navigation */
+function show(sec, el) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('aside a').forEach(a => a.classList.remove('active'));
+  document.getElementById('sec-' + sec).classList.add('active');
+  if (el) el.classList.add('active');
+  return false;
+}
+
+/* Run model */
+function runModel(n) {
+  const btn  = document.getElementById('btn-'+n);
+  const spin = document.getElementById('spin-'+n);
+  const lbl  = document.getElementById('btn-lbl-'+n);
+  const icon = btn.querySelector('.btn-icon');
+  const rst  = document.getElementById('rst-'+n);
+  btn.disabled = true; icon.style.display='none';
+  spin.style.display='inline-block'; lbl.textContent='Running…';
+  rst.className='run-status running'; rst.textContent='Running — please wait…';
+  if (activeJobs[n]) clearInterval(activeJobs[n]);
+  fetch('/api/run/'+n, {method:'POST'}).then(r=>r.json()).then(d=>{
+    if (d.error){setRunErr(n,d.error);return;}
+    activeJobs[n] = setInterval(()=>pollRun(n,d.job_id), 2500);
+  }).catch(e=>setRunErr(n,''+e));
+}
+
+function pollRun(n, jid) {
+  fetch('/api/status/'+jid).then(r=>r.json()).then(d=>{
+    if (d.status==='running') return;
+    clearInterval(activeJobs[n]);
+    d.status==='done' ? setRunDone(n,d) : setRunErr(n, d.error||'Unknown error');
+  }).catch(e=>{clearInterval(activeJobs[n]);setRunErr(n,''+e);});
+}
+
+function setRunDone(n, data) {
+  const btn=document.getElementById('btn-'+n), spin=document.getElementById('spin-'+n);
+  const lbl=document.getElementById('btn-lbl-'+n), icon=btn.querySelector('.btn-icon');
+  const rst=document.getElementById('rst-'+n);
+  btn.disabled=false; spin.style.display='none'; icon.style.display='inline-block';
+  lbl.textContent='Run Again'; rst.className='run-status done'; rst.textContent='✓ Complete';
+  ['mc','pt','cc'].forEach(p=>{const el=document.getElementById(p+'-'+n);if(el)el.style.display='';});
+  const img=document.getElementById('chart-'+n);
+  if(img && data.image_b64) img.src='data:image/png;base64,'+data.image_b64;
+  const lw=document.getElementById('lw-'+n);
+  if(lw){lw.style.display='';document.getElementById('log-'+n).textContent=data.output||'';}
+  const eb=document.getElementById('err-'+n);
+  if(eb && data.error){eb.style.display='block';eb.textContent=data.error;}
+  loadMetrics(n);
+  loadUnits();
+}
+
+function setRunErr(n, msg) {
+  const btn=document.getElementById('btn-'+n), spin=document.getElementById('spin-'+n);
+  const lbl=document.getElementById('btn-lbl-'+n), icon=btn.querySelector('.btn-icon');
+  const rst=document.getElementById('rst-'+n);
+  btn.disabled=false; spin.style.display='none'; icon.style.display='inline-block';
+  lbl.textContent='Retry'; rst.className='run-status error'; rst.textContent='Error: '+msg.slice(0,60);
+  const cc=document.getElementById('cc-'+n);
+  if(cc){cc.style.display='';const lw=document.getElementById('lw-'+n);
+    if(lw){lw.style.display='';const eb=document.getElementById('err-'+n);
+      if(eb){eb.style.display='block';eb.textContent=msg;}}}
+}
+
+function toggleLog(n){document.getElementById('log-'+n).classList.toggle('visible');}
+
+/* ── Metrics ── */
+function loadMetrics(n) {
+  fetch('/api/metrics/'+n).then(r=>r.json()).then(d=>{
+    if(d.error) return;
+    if(n===1) renderMetrics1(d);
+    if(n===2) renderMetrics2(d);
+    if(n===3) renderMetrics3(d);
+    if(n===4) renderMetrics4(d);
+  }).catch(()=>{});
+}
+
+function badge(v, good, warn) {
+  if(v===null||v===undefined) return '<span style="color:var(--muted)">N/A</span>';
+  const cls = v>=good?'badge-good':v>=warn?'badge-warn':'badge-bad';
+  return `<span class="badge-val ${cls}">${typeof v==='number'?(v*1).toFixed(4):v}</span>`;
+}
+function badgeLow(v, good, warn) { // lower is better
+  if(v===null||v===undefined) return '<span style="color:var(--muted)">N/A</span>';
+  const cls = v<=good?'badge-good':v<=warn?'badge-warn':'badge-bad';
+  return `<span class="badge-val ${cls}">${(v*1).toFixed(3)}</span>`;
+}
+
+function renderMetrics1(d) {
+  const cmp = d.comparison||{};
+  const rf  = (cmp.RandomForest||{}).metrics||{};
+  const lr  = (cmp.LogisticRegression||{}).metrics||{};
+  const best= d.best_model_name||'';
+  const desc= {
+    'Accuracy':'Correctly classified / total','Precision':'TP / (TP+FP)',
+    'Recall':'TP / (TP+FN) — catching at-risk units','F1-score':'Harmonic mean P+R','ROC-AUC':'Area under curve (1=perfect)',
+  };
+  let rows='';
+  for(const k of ['Accuracy','Precision','Recall','F1-score','ROC-AUC']){
+    const vr=rf[k],vl=lr[k];
+    const winner = (vr||0)>=(vl||0)?'RandomForest':'LogisticRegression';
+    const wrClass= winner===best?'winner-badge':'';
+    rows+=`<tr>
+      <td><strong>${k}</strong></td>
+      <td>${badge(vr,.8,.6)}</td>
+      <td>${badge(vl,.8,.6)}</td>
+      <td><span class="${wrClass}" style="background:${winner===best?'#dcfce7':'#f1f5f9'};color:${winner===best?'#166534':'#64748b'};border-radius:8px;padding:2px 8px;font-size:.71rem;font-weight:700">${winner===best?'★ '+winner:winner}</span></td>
+      <td style="font-size:.76rem;color:var(--muted)">${desc[k]||''}</td></tr>`;
+  }
+  const bp=d.best_params||{};
+  rows+=`<tr style="background:#eff6ff"><td colspan="5" style="font-size:.76rem;color:var(--muted)">
+    <strong>Best Model Selected:</strong> ${best} &nbsp;|&nbsp;
+    <strong>Best Params:</strong> ${Object.entries(bp).map(([k,v])=>k+'='+v).join(', ')} &nbsp;|&nbsp;
+    <strong>Samples (LOO):</strong> ${d.n_samples||'—'}
+  </td></tr>`;
+  document.getElementById('mt-1-body').innerHTML=rows;
+  document.getElementById('mc-1').style.display='';
+
+  if(d.predictions&&d.predictions.length){
+    const prows=d.predictions.map(r=>{
+      const rc=r.at_risk?'badge-bad':'badge-good'; const pc=r.prediction?'badge-bad':'badge-good';
+      return `<tr><td>${r.season}</td><td><strong>${r.unit_type}</strong></td>
+        <td>${(r.leak_rate||0).toFixed(1)}%</td><td>${(r.pct_change||0).toFixed(1)}%</td>
+        <td><span class="badge-val ${rc}">${r.at_risk?'AT RISK':'SAFE'}</span></td>
+        <td><span class="badge-val ${pc}">${r.prediction?'AT RISK':'SAFE'}</span></td>
+        <td>${(r.probability*100).toFixed(1)}%</td></tr>`;
+    }).join('');
+    document.getElementById('pred-tbl-1').innerHTML=prows;
+    document.getElementById('pt-1').style.display='';
+  }
+}
+
+function renderMetrics2(d) {
+  const cmp  = d.comparison||{};
+  const ridge= (cmp.Ridge||{}).metrics||{};
+  const rf   = (cmp.RandomForestRegressor||{}).metrics||{};
+  const best = d.best_model_name||'';
+  const desc = {
+    'MSE':'Mean Squared Error (lower=better)','RMSE':'Root MSE (same unit as target)',
+    'MAE':'Mean Absolute Error (members)','R²':'Variance explained (higher=better)',
+  };
+  let rows='';
+  for(const k of ['MSE','RMSE','MAE','R²']){
+    const vr=ridge[k],vf=rf[k];
+    const higher=k==='R²';
+    const winner=higher ? ((vr||0)>=(vf||0)?'Ridge':'RandomForestRegressor')
+                        : ((vr||0)<=(vf||0)?'Ridge':'RandomForestRegressor');
+    rows+=`<tr>
+      <td><strong>${k}</strong></td>
+      <td>${higher?badge(vr,.7,.4):badgeLow(vr,10,30)}</td>
+      <td>${higher?badge(vf,.7,.4):badgeLow(vf,10,30)}</td>
+      <td><span style="background:${winner===best?'#dcfce7':'#f1f5f9'};color:${winner===best?'#166534':'#64748b'};border-radius:8px;padding:2px 8px;font-size:.71rem;font-weight:700">${winner===best?'★ '+winner:winner}</span></td>
+      <td style="font-size:.76rem;color:var(--muted)">${desc[k]||''}</td></tr>`;
+  }
+  rows+=`<tr style="background:#eff6ff"><td colspan="5" style="font-size:.76rem;color:var(--muted)">
+    <strong>Best Model:</strong> ${best} &nbsp;|&nbsp; <strong>Target:</strong> nbr_members_season
+  </td></tr>`;
+  document.getElementById('mt-2-body').innerHTML=rows;
+  document.getElementById('mc-2').style.display='';
+
+  if(d.predictions&&d.predictions.length){
+    const prows=d.predictions.map(r=>{
+      const err=Math.abs((r.nbr_members_season||0)-(r.reg_prediction||0));
+      return `<tr><td>${r.season}</td><td><strong>${r.unit_type}</strong></td>
+        <td>${r.nbr_members_season}</td>
+        <td>${(r.reg_prediction||0).toFixed(1)}</td>
+        <td>${err.toFixed(1)}</td></tr>`;
+    }).join('');
+    document.getElementById('pred-tbl-2').innerHTML=prows;
+    document.getElementById('pt-2').style.display='';
+  }
+}
+
+function renderMetrics3(d) {
+  const cmp  = d.comparison||{};
+  const km   = (cmp.KMeans||{}).metrics||{};
+  const ag   = (cmp.AgglomerativeClustering||{}).metrics||{};
+  const best = d.best_model_name||'';
+  let rows='';
+  // Silhouette: higher=better; DB: lower=better
+  const sil_win = (km.silhouette||0)>=(ag.silhouette||0)?'KMeans':'AgglomerativeClustering';
+  const db_win  = (km.davies_bouldin||0)<=(ag.davies_bouldin||0)?'KMeans':'AgglomerativeClustering';
+  rows+=`<tr>
+    <td><strong>Silhouette Score &#8593;</strong></td>
+    <td>${badge(km.silhouette,.5,.3)}</td>
+    <td>${badge(ag.silhouette,.5,.3)}</td>
+    <td><span style="background:${sil_win===best?'#dcfce7':'#f1f5f9'};color:${sil_win===best?'#166534':'#64748b'};border-radius:8px;padding:2px 8px;font-size:.71rem;font-weight:700">${sil_win===best?'★ '+sil_win:sil_win}</span></td>
+    <td style="font-size:.76rem;color:var(--muted)">Cluster cohesion (max=1)</td></tr>
+  <tr>
+    <td><strong>Davies-Bouldin &#8595;</strong></td>
+    <td>${badgeLow(km.davies_bouldin,1,2)}</td>
+    <td>${badgeLow(ag.davies_bouldin,1,2)}</td>
+    <td><span style="background:${db_win===best?'#dcfce7':'#f1f5f9'};color:${db_win===best?'#166534':'#64748b'};border-radius:8px;padding:2px 8px;font-size:.71rem;font-weight:700">${db_win===best?'★ '+db_win:db_win}</span></td>
+    <td style="font-size:.76rem;color:var(--muted)">Cluster separation (lower=better)</td></tr>
+  <tr style="background:#eff6ff"><td colspan="5" style="font-size:.76rem;color:var(--muted)">
+    <strong>Best Model:</strong> ${best} &nbsp;|&nbsp; k=3 &nbsp;|&nbsp; LOW / MEDIUM / HIGH RISK
+  </td></tr>`;
+  document.getElementById('mt-3-body').innerHTML=rows;
+  document.getElementById('mc-3').style.display='';
+
+  if(d.profile&&d.profile.length){
+    const colors={'HIGH RISK':'badge-bad','MEDIUM RISK':'badge-warn','LOW RISK':'badge-good'};
+    const rows2=d.profile.map(p=>`<tr>
+      <td><strong>${p.unit_type}</strong></td>
+      <td><span class="badge-val ${colors[p.risk_profile]||'badge-warn'}">${p.risk_profile}</span></td>
+      <td>${(p.avg_leak_rate||0).toFixed(1)}%</td>
+      <td>${(p.avg_satisfaction||0).toFixed(2)}</td></tr>`).join('');
+    document.getElementById('cluster-tbl').innerHTML=rows2;
+    document.getElementById('pt-3').style.display='';
+  }
+}
+
+function renderMetrics4(d) {
+  const results = d.results||[];
+  const cmp     = d.comparison||{};
+  const lr_res  = (cmp.LinearRegression||{}).results_df||[];
+  const lr_map  = {};
+  lr_res.forEach(r=>lr_map[r.unit_type]=r);
+  const o = d.overall_metrics||{};
+  const best = d.best_model_name||'';
+
+  let rows='';
+  results.forEach(r=>{
+    const lr_r = lr_map[r.unit_type]||{};
+    const cls  = r.at_risk?'badge-bad':'badge-good';
+    rows+=`<tr>
+      <td><strong>${r.unit_type}</strong></td>
+      <td>${(lr_r.coef>0?'+':'')}${lr_r.coef||'—'}</td>
+      <td>${lr_r.mape||'—'}%</td>
+      <td>${r.mape||'—'}%</td>
+      <td>${r.fc_Y1}</td><td>${r.fc_Y2}</td>
+      <td><span class="badge-val ${cls}">${r.at_risk?'AT RISK':'Stable'}</span></td></tr>`;
+  });
+  rows+=`<tr style="background:#eff6ff;font-weight:700">
+    <td>Overall</td><td>—</td>
+    <td>${(cmp.LinearRegression||{}).overall_metrics&&(cmp.LinearRegression.overall_metrics.mape||'—')}%</td>
+    <td>${o.mape||'—'}%</td>
+    <td colspan="3" style="font-size:.75rem;color:var(--muted)">★ Best model: ${best}</td></tr>`;
+  document.getElementById('ts-tbl').innerHTML=rows;
+  document.getElementById('mc-4').style.display='';
+}
+
+/* ── Units dropdown ── */
+function loadUnits() {
+  fetch('/api/units').then(r=>r.json()).then(d=>{
+    if(d.error) return;
+    const units=d.unit_types||[], seasons=d.seasons||[];
+    const makeOpts=(arr,ph)=>`<option value="">${ph}</option>`+arr.map(v=>`<option value="${v}">${v}</option>`).join('');
+    ['p1_unit','p2_unit','p3_unit','p4_unit'].forEach(id=>{
+      const el=document.getElementById(id); if(el) el.innerHTML=makeOpts(units,'-- Sélectionner --');
+    });
+    ['p1_season','p2_season'].forEach(id=>{
+      const el=document.getElementById(id); if(el) el.innerHTML=makeOpts(seasons,'-- Toutes --');
+    });
+  }).catch(()=>{});
+}
+loadUnits();
+
+/* ── Predict ── */
+function predict(n) {
+  let payload={};
+  if(n===1) payload={unit_type:document.getElementById('p1_unit').value, season:document.getElementById('p1_season').value};
+  else if(n===2) payload={unit_type:document.getElementById('p2_unit').value, season:document.getElementById('p2_season').value};
+  else if(n===3) payload={unit_type:document.getElementById('p3_unit').value};
+  else payload={unit_type:document.getElementById('p4_unit').value};
+
+  const res=document.getElementById('pr'+n), con=document.getElementById('pr'+n+'-content');
+  res.className='pred-result visible'; res.style.cssText='background:#eff6ff;border:1px solid #93c5fd';
+  con.innerHTML='<em>Computing…</em>';
+
+  fetch('/api/predict/'+n,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
+  .then(r=>r.json()).then(d=>{
+    res.style.cssText='';
+    if(d.error){res.className='pred-result err visible';con.innerHTML='<strong>Error:</strong> '+d.error;return;}
+    if(n===1) renderPred1(res,con,d);
+    if(n===2) renderPred2(res,con,d);
+    if(n===3) renderPred3(res,con,d);
+    if(n===4) renderPred4(res,con,d);
+  }).catch(e=>{res.className='pred-result err visible';con.innerHTML='Network error: '+e;});
+}
+
+function renderPred1(res,con,d) {
+  const ir=d.label==='AT RISK';
+  res.className='pred-result '+(ir?'risk':'safe')+' visible';
+  const bc=ir?'pr-risk':'pr-safe';
+  const top=(d.top3||[]).map(f=>`<li style="font-size:.76rem">${f.name}: <strong>${(f.val*100).toFixed(1)}%</strong></li>`).join('');
+  con.innerHTML=`<span class="pr-badge ${bc}">${d.label}</span>
+  <div class="pr-grid">
+    <div class="pr-item"><div class="pi-lbl">Probabilité de risque</div><div class="pi-val">${(d.proba*100).toFixed(1)}%</div></div>
+    <div class="pr-item"><div class="pi-lbl">Réel</div><div class="pi-val">${d.actual}</div></div>
+    <div class="pr-item"><div class="pi-lbl">Taux de fuite</div><div class="pi-val">${d.leak_rate}%</div></div>
+    <div class="pr-item"><div class="pi-lbl">Modèle utilisé</div><div class="pi-val" style="font-size:.72rem">${d.best_model||'—'}</div></div>
+    <div class="pr-item" style="grid-column:1/-1"><div class="pi-lbl">Top 3 features</div><ul style="padding-left:14px;margin-top:4px">${top}</ul></div>
+  </div>`;
+}
+
+function renderPred2(res,con,d) {
+  const err=d.error; if(err){res.className='pred-result err visible';con.innerHTML='<strong>Error:</strong> '+err;return;}
+  const diff=(d.predicted||0)-(d.actual||0);
+  const cls = Math.abs(diff)<5?'safe':diff<0?'risk':'medium';
+  res.className='pred-result '+cls+' visible';
+  con.innerHTML=`<div class="pr-grid">
+    <div class="pr-item"><div class="pi-lbl">Membres réels</div><div class="pi-val">${d.actual}</div></div>
+    <div class="pr-item"><div class="pi-lbl">Membres prédits</div><div class="pi-val">${(d.predicted||0).toFixed(1)}</div></div>
+    <div class="pr-item"><div class="pi-lbl">Erreur absolue</div><div class="pi-val">${(d.error||0).toFixed(1)}</div></div>
+    <div class="pr-item"><div class="pi-lbl">Modèle utilisé</div><div class="pi-val" style="font-size:.72rem">${d.best_model||'—'}</div></div>
+    <div class="pr-item"><div class="pi-lbl">RMSE global</div><div class="pi-val">${(d.metrics&&d.metrics.RMSE)||'—'}</div></div>
+    <div class="pr-item"><div class="pi-lbl">R²</div><div class="pi-val">${(d.metrics&&d.metrics['R²'])||'—'}</div></div>
+  </div>`;
+}
+
+function renderPred3(res,con,d) {
+  const risk=d.risk||'Unknown';
+  const rMap={'HIGH RISK':'risk','MEDIUM RISK':'medium','LOW RISK':'safe'};
+  const bMap={'HIGH RISK':'pr-risk','MEDIUM RISK':'pr-medium','LOW RISK':'pr-low'};
+  res.className='pred-result '+(rMap[risk]||'safe')+' visible';
+  const m=d.metrics||{};
+  con.innerHTML=`<span class="pr-badge ${bMap[risk]||'pr-low'}">${risk}</span>
+  <div class="pr-grid">
+    <div class="pr-item"><div class="pi-lbl">Profil K-Means</div><div class="pi-val">${risk}</div></div>
+    <div class="pr-item"><div class="pi-lbl">Taux fuite moy.</div><div class="pi-val">${d.avg_leak_rate||'—'}%</div></div>
+    <div class="pr-item"><div class="pi-lbl">Silhouette</div><div class="pi-val">${m.silhouette||'—'}</div></div>
+    <div class="pr-item"><div class="pi-lbl">Modèle utilisé</div><div class="pi-val" style="font-size:.72rem">${d.best_model||'—'}</div></div>
+  </div>`;
+}
+
+function renderPred4(res,con,d) {
+  const ir=d.at_risk;
+  res.className='pred-result '+(ir?'risk':'safe')+' visible';
+  const bc=ir?'pr-risk':'pr-safe';
+  const hist=(d.history||[]).map(h=>`<tr><td>${h.season}</td><td>${h.members}</td><td>—</td></tr>`).join('');
+  const fc=(d.forecast||[]).map(f=>`<tr><td>${f.season}</td><td>—</td><td><strong>${f.members}</strong></td></tr>`).join('');
+  const m=d.metrics||{};
+  con.innerHTML=`<span class="pr-badge ${bc}">${ir?'AT RISK':'STABLE'}</span>
+  <div class="pr-grid">
+    <div class="pr-item"><div class="pi-lbl">Derniers membres</div><div class="pi-val">${d.last_members}</div></div>
+    <div class="pr-item"><div class="pi-lbl">MAPE / R²</div><div class="pi-val">${m.mape||'—'}% / ${d.r2||'—'}</div></div>
+    <div class="pr-item"><div class="pi-lbl">Modèle utilisé</div><div class="pi-val" style="font-size:.72rem">${d.best_model||'—'}</div></div>
+    <div class="pr-item"><div class="pi-lbl">Tendance (coef)</div><div class="pi-val">${d.coef>0?'+':''}${d.coef||'—'}</div></div>
+  </div>
+  <table class="fc-table">
+    <thead><tr><th>Saison</th><th>Réel</th><th>Prévision</th></tr></thead>
+    <tbody>${hist}${fc}</tbody>
+  </table>`;
+}
+</script>
+</body>
+</html>
