@@ -1,18 +1,4 @@
-"""
-01_data_preparation.py — Data Loading, Cleaning & Feature Engineering
-══════════════════════════════════════════════════════════════════════
-[A] Section A of the assignment
 
-This script documents all data preparation steps used by the three
-ML models. Run it standalone to inspect the dataset.
-
-Steps:
-  1. Load raw tables from PostgreSQL (DW_Scouts)
-  2. Inspect shape, types, missing values, duplicates
-  3. Describe feature engineering choices
-  4. Print final feature matrices ready for modelling
-══════════════════════════════════════════════════════════════════════
-"""
 
 import sys
 sys.stdout.reconfigure(encoding="utf-8")

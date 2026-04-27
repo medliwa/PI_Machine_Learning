@@ -1,0 +1,26 @@
+2026-04-20 01:14:15,067 | INFO | Monitor /at-risk → 13 alerts
+2026-04-20 01:16:43,151 | INFO | Monitor /at-risk → 13 alerts
+2026-04-20 01:16:57,748 | INFO | Monitor /at-risk → 13 alerts
+2026-04-20 01:17:51,411 | INFO | Classification predict: الأشبال/2024/2025 → AT RISK
+2026-04-20 01:18:06,372 | INFO | Classification predict: الأشبال/2024/2025 → AT RISK
+2026-04-20 01:18:08,417 | INFO | Regression predict: الأشبال/2024/2025 → predicted=25.1
+2026-04-20 01:18:10,727 | INFO | Clustering predict: الأشبال → HIGH RISK
+2026-04-20 01:18:12,758 | INFO | TimeSeries predict: الأشبال → at_risk=True
+2026-04-20 02:18:57,693 | INFO | Monitor /at-risk → 13 alerts
+2026-04-20 02:36:59,427 | INFO | Job train_classification_1776649019: starting script C:\Users\LENOVO\scouts_ml\02_classification.py
+2026-04-20 02:37:33,941 | INFO | Job train_classification_1776649019: finished with status=done
+2026-04-20 02:37:33,942 | INFO | Job train_regression_1776649019: starting script C:\Users\LENOVO\scouts_ml\03_regression.py
+2026-04-20 02:37:45,935 | INFO | Job train_regression_1776649019: finished with status=done
+2026-04-20 02:37:45,937 | INFO | Job train_clustering_1776649019: starting script C:\Users\LENOVO\scouts_ml\04_clustering.py
+2026-04-20 02:37:56,082 | INFO | Job train_clustering_1776649019: finished with status=done
+2026-04-20 02:37:56,083 | INFO | Job train_timeseries_1776649019: starting script C:\Users\LENOVO\scouts_ml\05_timeseries.py
+2026-04-20 02:38:02,331 | INFO | Job train_timeseries_1776649019: finished with status=done
+2026-04-20 02:38:47,221 | INFO | Job train_classification_1776649127: starting script C:\Users\LENOVO\scouts_ml\02_classification.py
+2026-04-20 02:39:14,845 | INFO | Monitor /at-risk → 13 alerts
+2026-04-20 02:39:40,470 | INFO | Job train_classification_1776649127: finished with status=done
+2026-04-20 02:39:40,471 | INFO | Job train_regression_1776649127: starting script C:\Users\LENOVO\scouts_ml\03_regression.py
+2026-04-20 02:39:52,738 | INFO | Job train_regression_1776649127: finished with status=done
+2026-04-20 02:39:52,739 | INFO | Job train_clustering_1776649127: starting script C:\Users\LENOVO\scouts_ml\04_clustering.py
+2026-04-20 02:40:00,911 | INFO | Job train_clustering_1776649127: finished with status=done
+2026-04-20 02:40:00,912 | INFO | Job train_timeseries_1776649127: starting script C:\Users\LENOVO\scouts_ml\05_timeseries.py
+2026-04-20 02:40:06,327 | INFO | Job train_timeseries_1776649127: finished with status=done

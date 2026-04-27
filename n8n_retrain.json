@@ -1,0 +1,216 @@
+{
+  "name": "Scouts ML — Scheduled Retraining Pipeline (Bonus)",
+  "nodes": [
+
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "weeks", "weeksInterval": 1, "triggerAtDay": [1], "triggerAtHour": 2 }]
+        }
+      },
+      "id": "rt-cron",
+      "name": "Cron — Weekly Retrain (Mon 02:00)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [100, 300],
+      "notes": "Fires every Monday at 02:00 — triggers full model retraining automatically"
+    },
+
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "scouts-retrain",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "rt-webhook",
+      "name": "Webhook — Manual Retrain",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1.1,
+      "position": [100, 480],
+      "notes": "POST /webhook/scouts-retrain — on-demand retraining (e.g. after new data is loaded)"
+    },
+
+    {
+      "parameters": {
+        "url": "http://127.0.0.1:8000/health",
+        "options": { "timeout": 5000 }
+      },
+      "id": "rt-health",
+      "name": "HTTP — Health Check",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [340, 380],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "notes": "Confirms API is alive before kicking off expensive retraining jobs"
+    },
+
+    {
+      "parameters": {
+        "conditions": {
+          "string": [{ "value1": "={{ $json.status }}", "value2": "ok" }]
+        }
+      },
+      "id": "rt-if-health",
+      "name": "IF — API Healthy?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [580, 380],
+      "notes": "true → proceed with retraining | false → alert and abort"
+    },
+
+    {
+      "parameters": {
+        "jsCode": "const fs = require('fs');\nconst logPath = 'c:/Users/LENOVO/scouts_ml/n8n_retrain_log.json';\nconst entry = { timestamp: new Date().toISOString(), event: 'retrain_started', models_trained: $input.first().json.models_trained };\nlet log = [];\ntry { log = JSON.parse(fs.readFileSync(logPath, 'utf8')); } catch(e) {}\nlog.push(entry);\nif (log.length > 200) log = log.slice(-200);\nfs.writeFileSync(logPath, JSON.stringify(log, null, 2));\nreturn [{ json: entry }];"
+      },
+      "id": "rt-log-start",
+      "name": "Code — Log Retrain Start",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [820, 280],
+      "notes": "Records retrain start in n8n_retrain_log.json before triggering scripts"
+    },
+
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/train/all",
+        "options": { "timeout": 30000 }
+      },
+      "id": "rt-train-all",
+      "name": "HTTP — Train All 4 Models",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1060, 280],
+      "notes": "POST /train/all — queues all 4 model scripts as background tasks. Returns immediately."
+    },
+
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{ \"status\": \"retraining_queued\", \"message\": \"All 4 models queued for retraining. Check n8n_retrain_log.json for completion.\" }"
+      },
+      "id": "rt-respond",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1060, 420],
+      "notes": "Immediately responds to webhook caller — retraining continues in background"
+    },
+
+    {
+      "parameters": {
+        "amount": 180,
+        "unit": "seconds"
+      },
+      "id": "rt-wait",
+      "name": "Wait — 3 min (scripts run)",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [1300, 280],
+      "notes": "Waits 3 minutes for all 4 training scripts to complete in the background"
+    },
+
+    {
+      "parameters": {
+        "url": "http://127.0.0.1:8000/monitor/at-risk",
+        "options": {}
+      },
+      "id": "rt-post-check",
+      "name": "HTTP — Post-Retrain At-Risk Check",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1540, 280],
+      "notes": "Runs /monitor/at-risk on freshly retrained models to detect any new at-risk units"
+    },
+
+    {
+      "parameters": {
+        "jsCode": "const fs = require('fs');\nconst logPath = 'c:/Users/LENOVO/scouts_ml/n8n_retrain_log.json';\nconst monitor = $input.first().json;\nconst entry = {\n  timestamp: new Date().toISOString(),\n  event: 'retrain_completed',\n  alert_count: monitor.alert_count,\n  at_risk_units: (monitor.alerts || []).map(a => a.unit_type)\n};\nlet log = [];\ntry { log = JSON.parse(fs.readFileSync(logPath, 'utf8')); } catch(e) {}\nlog.push(entry);\nif (log.length > 200) log = log.slice(-200);\nfs.writeFileSync(logPath, JSON.stringify(log, null, 2));\n\nconst lines = [\n  'SCOUTS ML — Weekly Retraining Complete',\n  `Timestamp : ${entry.timestamp}`,\n  `At-risk units found : ${entry.alert_count}`,\n  entry.at_risk_units.length ? `Units : ${entry.at_risk_units.join(', ')}` : 'No at-risk units found.'\n];\nreturn [{ json: {\n  subject: `Scouts ML Retrain Done — ${entry.alert_count} at-risk unit(s)`,\n  body: lines.join('\\n'),\n  alert_count: entry.alert_count\n} }];"
+      },
+      "id": "rt-log-done",
+      "name": "Code — Log Done + Build Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1780, 280],
+      "notes": "Appends completion entry to retrain log and formats the summary email"
+    },
+
+    {
+      "parameters": {
+        "subject": "={{ $json.subject }}",
+        "text": "={{ $json.body }}",
+        "options": {}
+      },
+      "id": "rt-email-done",
+      "name": "Email — Retrain Complete Report",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [2020, 280],
+      "notes": "Weekly retraining summary email. New model PKL files stored. Results traceable via log."
+    },
+
+    {
+      "parameters": {
+        "subject": "Scouts ML — Retraining FAILED: API not responding",
+        "text": "Weekly retraining could not start — FastAPI server at localhost:8000 is not responding.\n\nStart it with:\n  uvicorn n8n_api:app --host 0.0.0.0 --port 8000\n\nTimestamp: {{ $now.toISOString() }}",
+        "options": {}
+      },
+      "id": "rt-email-fail",
+      "name": "Email — API Down (Retrain Blocked)",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [820, 480],
+      "notes": "Fallback: fires when health check fails so retrain failure is never silent"
+    }
+
+  ],
+
+  "connections": {
+    "Cron — Weekly Retrain (Mon 02:00)": {
+      "main": [[{ "node": "HTTP — Health Check", "type": "main", "index": 0 }]]
+    },
+    "Webhook — Manual Retrain": {
+      "main": [[{ "node": "HTTP — Health Check", "type": "main", "index": 0 }]]
+    },
+    "HTTP — Health Check": {
+      "main": [[{ "node": "IF — API Healthy?", "type": "main", "index": 0 }]]
+    },
+    "IF — API Healthy?": {
+      "main": [
+        [{ "node": "Code — Log Retrain Start", "type": "main", "index": 0 }],
+        [{ "node": "Email — API Down (Retrain Blocked)", "type": "main", "index": 0 }]
+      ]
+    },
+    "Code — Log Retrain Start": {
+      "main": [[{ "node": "HTTP — Train All 4 Models", "type": "main", "index": 0 }]]
+    },
+    "HTTP — Train All 4 Models": {
+      "main": [
+        [{ "node": "Respond to Webhook",     "type": "main", "index": 0 }],
+        [{ "node": "Wait — 3 min (scripts run)", "type": "main", "index": 0 }]
+      ]
+    },
+    "Wait — 3 min (scripts run)": {
+      "main": [[{ "node": "HTTP — Post-Retrain At-Risk Check", "type": "main", "index": 0 }]]
+    },
+    "HTTP — Post-Retrain At-Risk Check": {
+      "main": [[{ "node": "Code — Log Done + Build Report", "type": "main", "index": 0 }]]
+    },
+    "Code — Log Done + Build Report": {
+      "main": [[{ "node": "Email — Retrain Complete Report", "type": "main", "index": 0 }]]
+    }
+  },
+
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "meta": {
+    "description": "Bonus retraining workflow. Weekly Cron (Mon 02:00) or on-demand Webhook → health check → /train/all → 3-min wait → post-retrain at-risk check → email summary. New PKL model versions stored automatically. All runs logged to n8n_retrain_log.json."
+  },
+  "tags": ["scouts-ml", "retraining", "scheduled", "bonus"]
+}

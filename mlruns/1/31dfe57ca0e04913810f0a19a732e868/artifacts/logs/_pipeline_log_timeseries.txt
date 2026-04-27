@@ -1,0 +1,60 @@
+============================================================
+  05 — TIME SERIES  |  Linear Regression  vs  Holt's Exp. Smoothing
+  Section F  —  Membership Trend Forecasting
+============================================================
+
+[A] Feature Engineering
+  Seasons    : ['2023/2024', '2024/2025', '2025/2026']
+  Unit types : 6
+  Train      : t=0,1  |  Test : t=2
+  Forecast   : ['2026/2027', '2027/2028']
+
+[F] Stationarity Tests  (ADF + KPSS)  — informational, n=3 → low power
+  Unit              ADF stat   ADF p            ADF   KPSS stat         KPSS
+  -------------------------------------------------------------------------
+  الأشبال                nan     nan            N/A       0.330   Stationary
+  الجوالة                nan     nan            N/A       0.333   Stationary
+  الدليلات               nan     nan            N/A         nan          N/A
+  الزهرات                nan     nan            N/A       0.500 Non-stationary
+  الكشافة                nan     nan            N/A       0.325   Stationary
+  المرشدات               nan     nan            N/A       0.333   Stationary
+
+[F] Model 1 — Linear Regression (OLS, t as time feature)
+  Unit                 Coef      R²     MAPE     RMSE     MAE
+  ----------------------------------------------------------
+  الأشبال            -16.50   0.985    58.3%     7.00    7.00
+  الجوالة             -2.00   1.000     0.0%     0.00    0.00
+  الدليلات            -1.00   0.250   100.0%     6.00    6.00
+  الزهرات             -7.50   0.445   116.0%    29.00   29.00
+  الكشافة             -6.00   0.964    33.3%     4.00    4.00
+  المرشدات            -7.00   0.645    90.0%    18.00   18.00
+
+  Overall LinReg — MAPE=66.28%  RMSE=10.67  MAE=10.67
+
+[F] Model 2 — Holt's Exponential Smoothing (Linear Trend)
+  Unit               alpha    beta     MAPE     RMSE     MAE
+  --------------------------------------------------
+  الأشبال           0.5000  0.3000    58.3%     7.00    7.00
+  الجوالة           0.5000  0.3000     0.0%     0.00    0.00
+  الدليلات          0.5000  0.3000   100.0%     6.00    6.00
+  الزهرات           0.5000  0.3000   116.0%    29.00   29.00
+  الكشافة           0.5000  0.3000    33.3%     4.00    4.00
+  المرشدات          0.5000  0.3000    90.0%    18.00   18.00
+
+  Overall Holt's — MAPE=66.28%  RMSE=10.67  MAE=10.67
+
+[F] Comparison
+  Metric       LinReg       Holt  Winner
+  ------------------------------------
+  mape          66.28      66.28  LinReg
+  rmse          10.67      10.67  LinReg
+  mae           10.67      10.67  LinReg
+
+  >>> Best Model : LinearRegression  (Overall MAPE = 66.28%)
+  AT RISK : ['الأشبال', 'الجوالة', 'الدليلات', 'الزهرات', 'الكشافة', 'المرشدات']
+  Stable  : []
+
+  Plot saved -> C:\Users\LENOVO\scouts_ml\visuals\model4_timeseries.png
+  Model saved -> C:\Users\LENOVO\scouts_ml\models\model4_timeseries.pkl
+
+  05_timeseries.py complete.

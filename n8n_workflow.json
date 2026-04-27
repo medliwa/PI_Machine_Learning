@@ -1,0 +1,359 @@
+{
+  "name": "Scouts ML — Inference & Monitoring Pipeline",
+  "nodes": [
+
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "hours", "hoursInterval": 24 }]
+        }
+      },
+      "id": "node-cron",
+      "name": "Cron — Daily 24h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [100, 200],
+      "notes": "Fires every 24 h — runs the full at-risk monitoring scan automatically"
+    },
+
+    {
+      "parameters": {
+        "url": "http://127.0.0.1:8000/health",
+        "options": { "timeout": 5000 }
+      },
+      "id": "node-health",
+      "name": "HTTP — Health Check",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [340, 200],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "notes": "Pings FastAPI /health before running. Retries 3× on failure."
+    },
+
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            { "value1": "={{ $json.status }}", "value2": "ok" }
+          ]
+        }
+      },
+      "id": "node-if-health",
+      "name": "IF — API Healthy?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [580, 200],
+      "notes": "true → run monitoring | false → send API-down email"
+    },
+
+    {
+      "parameters": {
+        "url": "http://127.0.0.1:8000/monitor/at-risk",
+        "options": {}
+      },
+      "id": "node-monitor",
+      "name": "HTTP — Get At-Risk Units",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [820, 120],
+      "notes": "GET /monitor/at-risk — returns all at-risk units from classification + time series"
+    },
+
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{ $json.alert_count }}",
+              "operation": "larger",
+              "value2": 0
+            }
+          ]
+        }
+      },
+      "id": "node-if-alerts",
+      "name": "IF — Alerts Found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [1060, 120],
+      "notes": "true → format + email + log | false → log clean run only"
+    },
+
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\nconst alerts = data.alerts || [];\nconst lines = [\n  `SCOUTS ML ALERT — ${data.timestamp}`,\n  `At-risk units detected: ${data.alert_count}`,\n  ''\n];\nfor (const a of alerts) {\n  if (a.source === 'classification') {\n    lines.push(`[Classification] ${a.unit_type} | Season: ${a.season} | Probability: ${a.probability} | Leak rate: ${a.leak_rate}%`);\n  } else {\n    lines.push(`[Time Series]    ${a.unit_type} | Last members: ${a.last_members} | Forecast Y1: ${a.forecast_Y1}`);\n  }\n}\nreturn [{ json: {\n  subject: `Scouts ML: ${data.alert_count} at-risk unit(s) detected`,\n  body: lines.join('\\n'),\n  alert_count: data.alert_count,\n  timestamp: data.timestamp\n} }];"
+      },
+      "id": "node-format-alert",
+      "name": "Code — Format Alert Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1300, 60],
+      "notes": "Formats the at-risk list into a subject + body string for email"
+    },
+
+    {
+      "parameters": {
+        "subject": "={{ $json.subject }}",
+        "text": "={{ $json.body }}",
+        "options": {}
+      },
+      "id": "node-email-alert",
+      "name": "Email — At-Risk Alert",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [1540, 60],
+      "notes": "Sends at-risk alert. Set SMTP credentials in n8n → Credentials → SMTP."
+    },
+
+    {
+      "parameters": {
+        "jsCode": "const fs = require('fs');\nconst logPath = 'c:/Users/LENOVO/scouts_ml/n8n_inference_log.json';\nconst entry = { timestamp: new Date().toISOString(), run_type: 'cron', data: $input.first().json };\nlet log = [];\ntry { log = JSON.parse(fs.readFileSync(logPath, 'utf8')); } catch(e) {}\nlog.push(entry);\nif (log.length > 500) log = log.slice(-500);\nfs.writeFileSync(logPath, JSON.stringify(log, null, 2));\nreturn [{ json: { logged: true, entry_count: log.length, timestamp: entry.timestamp } }];"
+      },
+      "id": "node-log-results",
+      "name": "Code — Log to File",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1540, 200],
+      "notes": "Appends run result to n8n_inference_log.json — stored and traceable"
+    },
+
+    {
+      "parameters": {
+        "jsCode": "const ts = new Date().toISOString();\nconsole.log(`[${ts}] Monitoring run complete — no at-risk units detected.`);\nreturn [{ json: { status: 'clean', message: 'No at-risk units', timestamp: ts } }];"
+      },
+      "id": "node-no-alerts",
+      "name": "Code — No Alerts (log clean run)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1300, 200],
+      "notes": "Logs a clean-run entry when no at-risk units are found"
+    },
+
+    {
+      "parameters": {
+        "subject": "Scouts ML — API Health Check FAILED",
+        "text": "The Scouts ML FastAPI server at localhost:8000 is not responding.\n\nStart it with:\n  uvicorn n8n_api:app --host 0.0.0.0 --port 8000\n\nTimestamp: {{ $now.toISOString() }}",
+        "options": {}
+      },
+      "id": "node-email-down",
+      "name": "Email — API Down Alert",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [820, 300],
+      "notes": "Fallback: fires when health check fails — alerts that FastAPI is not running"
+    },
+
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "scouts-infer",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "node-webhook",
+      "name": "Webhook — On-Demand Infer",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1.1,
+      "position": [100, 500],
+      "notes": "POST /webhook/scouts-infer with {section:1-4, unit_type:\"...\", season:\"...\"}"
+    },
+
+    {
+      "parameters": {
+        "dataType": "number",
+        "value1": "={{ $json.body.section }}",
+        "rules": {
+          "rules": [
+            { "value2": 1 },
+            { "value2": 2 },
+            { "value2": 3 },
+            { "value2": 4 }
+          ]
+        },
+        "fallbackOutput": "extra"
+      },
+      "id": "node-switch",
+      "name": "Switch — Route by Section",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 1,
+      "position": [340, 500],
+      "notes": "Routes to the correct ML endpoint: 1=Classification, 2=Regression, 3=Clustering, 4=TimeSeries"
+    },
+
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/predict/classification",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ unit_type: $json.body.unit_type, season: $json.body.season || '' }) }}",
+        "options": {}
+      },
+      "id": "node-cls",
+      "name": "HTTP — Classification Inference",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [580, 380],
+      "notes": "POST /predict/classification → returns AT RISK / SAFE label + probability"
+    },
+
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/predict/regression",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ unit_type: $json.body.unit_type, season: $json.body.season || '' }) }}",
+        "options": {}
+      },
+      "id": "node-reg",
+      "name": "HTTP — Regression Inference",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [580, 500],
+      "notes": "POST /predict/regression → returns predicted membership count"
+    },
+
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/predict/clustering",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ unit_type: $json.body.unit_type }) }}",
+        "options": {}
+      },
+      "id": "node-clust",
+      "name": "HTTP — Clustering Inference",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [580, 620],
+      "notes": "POST /predict/clustering → returns risk profile cluster"
+    },
+
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/predict/timeseries",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ unit_type: $json.body.unit_type }) }}",
+        "options": {}
+      },
+      "id": "node-ts",
+      "name": "HTTP — TimeSeries Inference",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [580, 740],
+      "notes": "POST /predict/timeseries → returns 2-season forecast + at_risk flag"
+    },
+
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}"
+      },
+      "id": "node-respond",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [820, 560],
+      "notes": "Returns the inference result JSON back to the webhook caller"
+    },
+
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"error\": \"Invalid section. Must be 1 (Classification), 2 (Regression), 3 (Clustering), or 4 (TimeSeries).\"}",
+        "options": { "responseCode": 400 }
+      },
+      "id": "node-respond-err",
+      "name": "Respond — Invalid Section",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [820, 700],
+      "notes": "Fallback: fires when section is not 1-4"
+    }
+
+  ],
+
+  "connections": {
+
+    "Cron — Daily 24h": {
+      "main": [[{ "node": "HTTP — Health Check", "type": "main", "index": 0 }]]
+    },
+
+    "HTTP — Health Check": {
+      "main": [[{ "node": "IF — API Healthy?", "type": "main", "index": 0 }]]
+    },
+
+    "IF — API Healthy?": {
+      "main": [
+        [{ "node": "HTTP — Get At-Risk Units", "type": "main", "index": 0 }],
+        [{ "node": "Email — API Down Alert",   "type": "main", "index": 0 }]
+      ]
+    },
+
+    "HTTP — Get At-Risk Units": {
+      "main": [[{ "node": "IF — Alerts Found?", "type": "main", "index": 0 }]]
+    },
+
+    "IF — Alerts Found?": {
+      "main": [
+        [{ "node": "Code — Format Alert Message",    "type": "main", "index": 0 }],
+        [{ "node": "Code — No Alerts (log clean run)", "type": "main", "index": 0 }]
+      ]
+    },
+
+    "Code — Format Alert Message": {
+      "main": [
+        [{ "node": "Email — At-Risk Alert", "type": "main", "index": 0 }],
+        [{ "node": "Code — Log to File",    "type": "main", "index": 0 }]
+      ]
+    },
+
+    "Webhook — On-Demand Infer": {
+      "main": [[{ "node": "Switch — Route by Section", "type": "main", "index": 0 }]]
+    },
+
+    "Switch — Route by Section": {
+      "main": [
+        [{ "node": "HTTP — Classification Inference", "type": "main", "index": 0 }],
+        [{ "node": "HTTP — Regression Inference",     "type": "main", "index": 0 }],
+        [{ "node": "HTTP — Clustering Inference",     "type": "main", "index": 0 }],
+        [{ "node": "HTTP — TimeSeries Inference",     "type": "main", "index": 0 }],
+        [{ "node": "Respond — Invalid Section",       "type": "main", "index": 0 }]
+      ]
+    },
+
+    "HTTP — Classification Inference": {
+      "main": [[{ "node": "Respond to Webhook", "type": "main", "index": 0 }]]
+    },
+    "HTTP — Regression Inference": {
+      "main": [[{ "node": "Respond to Webhook", "type": "main", "index": 0 }]]
+    },
+    "HTTP — Clustering Inference": {
+      "main": [[{ "node": "Respond to Webhook", "type": "main", "index": 0 }]]
+    },
+    "HTTP — TimeSeries Inference": {
+      "main": [[{ "node": "Respond to Webhook", "type": "main", "index": 0 }]]
+    }
+
+  },
+
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "meta": {
+    "description": "Scouts ML main pipeline. Two independent flows: (1) Cron 24h → health check → at-risk monitor → email alert + log; (2) Webhook POST → Switch by section → inference → respond. Covers rubric criteria A B C D."
+  },
+  "tags": ["scouts-ml", "inference", "monitoring"]
+}

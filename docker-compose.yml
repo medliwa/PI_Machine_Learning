@@ -1,0 +1,62 @@
+# ── Scouts ML — Docker Compose ────────────────────────────────────────────────
+# Services:
+#   mlflow  → MLflow tracking server  http://localhost:5001
+#   api     → FastAPI prediction API  http://localhost:8000
+#
+# NOTE: host port 5001 is used for MLflow because Windows 10/11 dynamically
+# reserves port 5000 for internal services (ICS / Hyper-V), which blocks the
+# browser even when Docker successfully binds the container port.
+#
+# Quick start:
+#   docker-compose up --build
+#
+# After training locally (python train_pipeline.py), the api picks up the
+# updated .pkl files from the ./models volume mount automatically.
+
+version: "3.8"
+
+services:
+
+  # ── MLflow tracking server ─────────────────────────────────────────────────
+  mlflow:
+    image: python:3.11-slim
+    container_name: scouts_mlflow
+    # Single-line command avoids YAML folding issues on Windows
+    command: bash -c "pip install --quiet mlflow && mkdir -p /mlflow/artifacts && mlflow server --host 0.0.0.0 --port 5000 --backend-store-uri sqlite:////mlflow/mlflow.db --default-artifact-root /mlflow/artifacts"
+    ports:
+      - "5001:5000"           # host:container — use 5001 to avoid Windows reserved port 5000
+    volumes:
+      - mlflow_data:/mlflow
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+
+  # ── Prediction API ─────────────────────────────────────────────────────────
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: scouts_api
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./models:/app/models:ro
+    environment:
+      - MLFLOW_TRACKING_URI=http://mlflow:5000   # internal Docker network uses container port 5000
+    depends_on:
+      - mlflow
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  mlflow_data:
+    name: scouts_mlflow_data

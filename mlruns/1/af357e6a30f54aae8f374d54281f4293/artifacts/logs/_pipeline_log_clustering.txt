@@ -1,0 +1,46 @@
+============================================================
+  04 — CLUSTERING  |  K-Means  vs  Agglomerative (Ward)
+  Section E  —  Unit-Type Risk Profiling
+============================================================
+
+[A] Feature Engineering
+  Unit profiles : 6  |  Features : 11
+  Scaling       : StandardScaler (required for distance-based clustering)
+
+[E] K-selection (Elbow + Silhouette + Davies-Bouldin)
+  k=2  Inertia=   28.43  Silhouette=0.2700  DB=0.9942
+  k=3  Inertia=   18.24  Silhouette=0.1602  DB=0.8251
+  k=4  Inertia=    8.10  Silhouette=0.1482  DB=0.3991
+  k=5  Inertia=    2.13  Silhouette=0.1106  DB=0.2743
+
+[E] Model 1 — K-Means Clustering  (k=3)
+  Silhouette Score : 0.1602  (higher = better, max=1)
+  Davies-Bouldin   : 0.8251  (lower  = better)
+
+[E] Model 2 — Agglomerative Clustering  (Ward linkage, k=3)
+  Silhouette Score : 0.1602
+  Davies-Bouldin   : 0.8251
+
+[E] Comparison
+  Metric                K-Means   Agglomerative  Winner
+  --------------------------------------------------
+  Silhouette (↑)         0.1602          0.1602  KMeans
+  Davies-Bouldin (↓)     0.8251          0.8251  KMeans
+
+  >>> Best Model : KMeans  (Silhouette = 0.1602)
+
+  Cluster Assignments:
+unit_type  avg_leak_rate  member_trend risk_profile_km
+  الأشبال      32.146667    -73.333333       HIGH RISK
+  الزهرات      18.333333    -37.500000     MEDIUM RISK
+  الكشافة      19.443333    -50.000000     MEDIUM RISK
+ المرشدات      15.686667    -41.176471     MEDIUM RISK
+  الجوالة      12.223333    -33.333333        LOW RISK
+ الدليلات      13.333333    -25.000000        LOW RISK
+
+  PCA variance: PC1=60.7%  PC2=24.6%  Total=85.3%
+
+  Plot saved -> C:\Users\LENOVO\scouts_ml\visuals\model3_clustering.png
+  Model saved -> C:\Users\LENOVO\scouts_ml\models\model3_clustering.pkl
+
+  04_clustering.py complete.

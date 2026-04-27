@@ -1,0 +1,37 @@
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# Git
+.git/
+.gitignore
+
+# Logs and temp files
+*.log
+n8n_api.log
+n8n_inference_log.json
+n8n_retrain_log.json
+_pipeline_log_*.txt
+
+# Training scripts (not needed inside the API container)
+01_data_preparation.py
+02_classification.py
+03_regression.py
+04_clustering.py
+05_timeseries.py
+train_pipeline.py
+
+# n8n workflow files
+n8n_*.json
+README_n8n.md
+
+# Visuals (not served by the API)
+visuals/
+
+# Flask dashboard (separate app)
+app.py
+templates/
+
+# MLflow local runs directory
+mlruns/

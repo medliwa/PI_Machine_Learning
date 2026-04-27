@@ -1,0 +1,53 @@
+============================================================
+  02 — CLASSIFICATION  |  RF  vs  Logistic Regression
+  Section C  —  At-Risk Scout Unit Detection
+============================================================
+
+[A] Feature Engineering
+  Samples  : 12
+  Features : 20
+  At-risk  : 7 / 12  (58.3%)
+  Imbalance handling : class_weight='balanced' in both models
+
+[C] Model 1 — Random Forest Classifier  (GridSearchCV + LOO)
+  Best params : {'max_depth': 3, 'min_samples_leaf': 1, 'n_estimators': 100}
+    Accuracy    : 0.9167
+    Precision   : 1.0
+    Recall      : 0.8571
+    F1-score    : 0.9231
+    ROC-AUC     : 0.8857
+
+[C] Model 2 — Logistic Regression  (Pipeline: StandardScaler → LR + GridSearchCV + LOO)
+  Best params : {'clf__C': 1.0, 'clf__solver': 'lbfgs'}
+    Accuracy    : 0.75
+    Precision   : 0.75
+    Recall      : 0.8571
+    F1-score    : 0.8
+    ROC-AUC     : 0.9429
+
+[C] Comparison (LOO CV)
+  Metric         RandomForest   LogisticReg  Winner
+  -------------------------------------------------------
+  Accuracy             0.9167        0.7500  RF
+  Precision            1.0000        0.7500  RF
+  Recall               0.8571        0.8571  RF
+  F1-score             0.9231        0.8000  RF
+  ROC-AUC              0.8857        0.9429  LR
+
+  >>> Best Model : RandomForest  (F1 = 0.9231)
+
+  Classification Report (Best Model — LOO):
+              precision    recall  f1-score   support
+
+        Safe       0.83      1.00      0.91         5
+     At Risk       1.00      0.86      0.92         7
+
+    accuracy                           0.92        12
+   macro avg       0.92      0.93      0.92        12
+weighted avg       0.93      0.92      0.92        12
+
+
+  Plot saved -> C:\Users\LENOVO\scouts_ml\visuals\model1_classification.png
+  Model saved -> C:\Users\LENOVO\scouts_ml\models\model1_classification.pkl
+
+  02_classification.py complete.
